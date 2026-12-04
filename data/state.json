@@ -1,0 +1,167 @@
+{
+  "questions": [
+    {
+      "id": 1,
+      "category": "HTTP & Protocole",
+      "question": "Quel en-tête HTTP permet au serveur d'adapter sa réponse entre navigateur et terminal ?",
+      "options": {
+        "a": "X-Forwarded-For",
+        "b": "Accept et User-Agent",
+        "c": "Content-Length",
+        "d": "Cache-Control"
+      },
+      "correct": "b",
+      "explanation": "Le duo Accept (absence de text/html) et User-Agent (curl, wget...) permet une négociation de contenu fiable.",
+      "votes": {
+        "a": 2,
+        "b": 14,
+        "c": 1,
+        "d": 1
+      }
+    },
+    {
+      "id": 2,
+      "category": "Nuit de l'Info 2026",
+      "question": "Quel type MIME doit renvoyer l'application pour un client terminal comme curl ?",
+      "options": {
+        "a": "text/html; charset=utf-8",
+        "b": "text/plain; charset=utf-8",
+        "c": "application/octet-stream",
+        "d": "application/xhtml+xml"
+      },
+      "correct": "b",
+      "explanation": "text/plain; charset=utf-8 garantit un affichage brut sans balises HTML et avec support UTF-8.",
+      "votes": {
+        "a": 1,
+        "b": 20,
+        "c": 2,
+        "d": 0
+      }
+    },
+    {
+      "id": 3,
+      "category": "Accessibilité & Sobriété",
+      "question": "Pourquoi limiter la sortie terminal à 80 colonnes maximum ?",
+      "options": {
+        "a": "Pour économiser la RAM du serveur",
+        "b": "Car HTTP interdit plus de 80 octets par ligne",
+        "c": "Pour éviter les retours à la ligne cassés sur tout terminal",
+        "d": "Pour désactiver les couleurs ANSI"
+      },
+      "correct": "c",
+      "explanation": "La largeur standard VT100/POSIX de 80 colonnes préserve l’alignement des tableaux et cadres ASCII/UTF-8.",
+      "votes": {
+        "a": 1,
+        "b": 0,
+        "c": 16,
+        "d": 1
+      }
+    },
+    {
+      "id": 4,
+      "category": "Hub Niort Tech",
+      "question": "Quel code de statut HTTP indique qu'une ressource est créée ou mise à jour via POST ?",
+      "options": {
+        "a": "200 OK ou 201 Created",
+        "b": "418 I'm a teapot",
+        "c": "304 Not Modified",
+        "d": "502 Bad Gateway"
+      },
+      "correct": "a",
+      "explanation": "200 OK (avec corps explicatif en terminal) ou 201 Created confirment le succès d’une interaction.",
+      "votes": {
+        "a": 12,
+        "b": 3,
+        "c": 1,
+        "d": 0
+      }
+    },
+    {
+      "id": 5,
+      "category": "Éco-conception",
+      "question": "Quel avantage majeur offre une interface terminal en plus du web moderne ?",
+      "options": {
+        "a": "Elle nécessite 4 Go de JavaScript côté client",
+        "b": "Elle fonctionne sans navigateur graphique et consomme très peu de bande passante",
+        "c": "Elle bloque les requêtes GET",
+        "d": "Elle remplace le protocole TCP"
+      },
+      "correct": "b",
+      "explanation": "Une vue texte pèse quelques kilo-octets, s’exécute partout en SSH/CLI et reste scriptable.",
+      "votes": {
+        "a": 0,
+        "b": 15,
+        "c": 1,
+        "d": 1
+      }
+    }
+  ],
+  "leaderboard": [
+    {
+      "name": "NiortTech-Core",
+      "score": 420,
+      "correctAnswers": 4,
+      "attempts": 4,
+      "source": "terminal"
+    },
+    {
+      "name": "CyberMarais",
+      "score": 320,
+      "correctAnswers": 3,
+      "attempts": 4,
+      "source": "web"
+    },
+    {
+      "name": "VT100-Legends",
+      "score": 240,
+      "correctAnswers": 2,
+      "attempts": 3,
+      "source": "terminal"
+    },
+    {
+      "name": "DeuxSevres-Dev",
+      "score": 120,
+      "correctAnswers": 1,
+      "attempts": 2,
+      "source": "web"
+    },
+    {
+      "name": "CurlCheck",
+      "score": 100,
+      "correctAnswers": 1,
+      "attempts": 1,
+      "source": "terminal"
+    }
+  ],
+  "activityLog": [
+    {
+      "time": "01:13",
+      "actor": "CurlCheck",
+      "action": "Quiz #2 -> (b) Correct +100 pts",
+      "source": "terminal"
+    },
+    {
+      "time": "00:42",
+      "actor": "NiortTech-Core",
+      "action": "Quiz #2 -> (b) Correct +100 pts",
+      "source": "terminal"
+    },
+    {
+      "time": "00:51",
+      "actor": "CyberMarais",
+      "action": "Quiz #3 -> (c) Correct +100 pts",
+      "source": "web"
+    },
+    {
+      "time": "00:58",
+      "actor": "VT100-Legends",
+      "action": "Quiz #1 -> (b) Correct +100 pts",
+      "source": "terminal"
+    }
+  ],
+  "metrics": {
+    "terminalRequests": 28,
+    "webRequests": 24,
+    "totalQuizAnswers": 92
+  }
+}
