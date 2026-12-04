@@ -1,3 +1,5 @@
+const { getTheme } = require('../../ui/themes');
+
 function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -7,13 +9,18 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
-function renderWebLayout({ title, activePath, content }) {
+function renderWebLayout({ title, activePath, content, themeName = 'cyber', broadcast = null }) {
+  const theme = getTheme(themeName);
+  const w = theme.web;
+  const themeStyle = `--cyan: ${w.cyan}; --emerald: ${w.emerald}; --amber: ${w.amber}; --violet: ${w.violet}; --bg-a1: ${w.bgAccent1}; --bg-a2: ${w.bgAccent2};`;
+
   const navItems = [
     { href: '/', label: 'Accueil' },
     { href: '/quiz', label: 'Quiz' },
+    { href: '/poll', label: 'Sondage' },
     { href: '/stats', label: 'Stats' },
     { href: '/classement', label: 'Classement' },
-    { href: '/info', label: 'Info & curl' },
+    { href: '/about', label: 'À propos' },
   ];
 
   const navHtml = navItems
@@ -23,6 +30,10 @@ function renderWebLayout({ title, activePath, content }) {
     )
     .join('');
 
+  const broadcastHtml = broadcast && broadcast.message
+    ? `<div class="broadcast-banner" data-live="broadcastBanner"><strong>[DIFFUSION LIVE]</strong> ${escapeHtml(broadcast.message)}</div>`
+    : `<div class="broadcast-banner hidden" data-live="broadcastBanner"></div>`;
+
   return `<!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -31,8 +42,9 @@ function renderWebLayout({ title, activePath, content }) {
   <title>${escapeHtml(title)} — Niort Terminal 2026</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
-<body>
+<body style="${themeStyle}">
   <div class="container">
+    ${broadcastHtml}
     <header class="topbar">
       <a href="/" class="brand">
         <span class="brand-badge">&gt;_</span>
@@ -51,7 +63,7 @@ function renderWebLayout({ title, activePath, content }) {
     </main>
 
     <footer class="footer">
-      <span>État synchronisé en direct entre Navigateur Web &amp; Terminal (curl)</span>
+      <span>État synchronisé en direct (SSE) • <a href="https://www.nuitdelinfo.com" target="_blank" rel="noreferrer" style="color: var(--cyan);">Sujet National</a> • Team NiortTech</span>
       <span><a href="${escapeHtml(activePath)}?format=terminal" style="color: var(--cyan);">Voir cette page en mode terminal</a></span>
     </footer>
   </div>

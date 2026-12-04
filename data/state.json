@@ -33,7 +33,7 @@
       "explanation": "text/plain; charset=utf-8 garantit un affichage brut sans balises HTML et avec support UTF-8.",
       "votes": {
         "a": 1,
-        "b": 20,
+        "b": 19,
         "c": 2,
         "d": 0
       }
@@ -124,44 +124,72 @@
       "correctAnswers": 1,
       "attempts": 2,
       "source": "web"
-    },
-    {
-      "name": "CurlCheck",
-      "score": 100,
-      "correctAnswers": 1,
-      "attempts": 1,
-      "source": "terminal"
     }
   ],
   "activityLog": [
     {
-      "time": "01:13",
-      "actor": "CurlCheck",
-      "action": "Quiz #2 -> (b) Correct +100 pts",
-      "source": "terminal"
-    },
-    {
-      "time": "00:42",
-      "actor": "NiortTech-Core",
-      "action": "Quiz #2 -> (b) Correct +100 pts",
-      "source": "terminal"
-    },
-    {
-      "time": "00:51",
-      "actor": "CyberMarais",
-      "action": "Quiz #3 -> (c) Correct +100 pts",
+      "time": "03:27",
+      "actor": "Visiteur-Web",
+      "action": "Sondage -> (NON)",
       "source": "web"
     },
     {
-      "time": "00:58",
-      "actor": "VT100-Legends",
-      "action": "Quiz #1 -> (b) Correct +100 pts",
-      "source": "terminal"
+      "time": "03:27",
+      "actor": "Visiteur-Web",
+      "action": "Sondage -> (NON)",
+      "source": "web"
+    },
+    {
+      "time": "03:27",
+      "actor": "Visiteur-Web",
+      "action": "Sondage -> (NON)",
+      "source": "web"
+    },
+    {
+      "time": "03:27",
+      "actor": "Visiteur-Web",
+      "action": "Sondage -> (NON)",
+      "source": "web"
+    },
+    {
+      "time": "03:27",
+      "actor": "Visiteur-Web",
+      "action": "Sondage -> (NON)",
+      "source": "web"
+    },
+    {
+      "time": "03:27",
+      "actor": "Visiteur-Web",
+      "action": "Sondage -> (NON)",
+      "source": "web"
+    },
+    {
+      "time": "03:27",
+      "actor": "Visiteur-Web",
+      "action": "Sondage -> (NON)",
+      "source": "web"
+    },
+    {
+      "time": "03:27",
+      "actor": "Visiteur-Web",
+      "action": "Sondage -> (NON)",
+      "source": "web"
     }
   ],
+  "poll": {
+    "question": "Faut-il proposer un mode Terminal sobre sur les services publics et apps Web ?",
+    "yes": 26,
+    "no": 12
+  },
+  "settings": {
+    "theme": "cyber",
+    "motd": "Sobriété numérique : 10 Ko en terminal vs plusieurs Mo en SPA.",
+    "quizBonus": 100
+  },
+  "broadcast": null,
   "metrics": {
-    "terminalRequests": 28,
-    "webRequests": 24,
-    "totalQuizAnswers": 92
+    "terminalRequests": 18,
+    "webRequests": 19,
+    "totalQuizAnswers": 91
   }
 }

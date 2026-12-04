@@ -15,19 +15,19 @@ function renderActivityItems(recentActivity) {
     .join('');
 }
 
-function renderWebHome(stats, baseUrl) {
+function renderWebHome(stats, baseUrl, ctx = {}) {
   const content = `
     <section class="hero">
-      <span class="hero-tag">Nuit de l'Info 2026 • Hub Niort Tech</span>
+      <span class="hero-tag">Nuit de l'Info 2026 • Hub Niort Tech • Sobriété Numérique</span>
       <h1>Niort Terminal 2026</h1>
       <p class="lead">
-        Une seule application, deux visages : une interface web moderne pour votre navigateur
-        et un véritable terminal 80 colonnes (UTF-8 + ANSI) servi automatiquement pour <code>curl</code>,
-        avec un état partagé en temps réel.
+        Une seule application, deux visages : une interface web moderne avec flux SSE en direct
+        et un véritable terminal 80 colonnes (24-bit Truecolor + UTF-8) servi automatiquement pour <code>curl</code>.
       </p>
       <div class="cmd-box">curl -sL --max-time 10 ${escapeHtml(baseUrl)}/</div>
       <div class="form-row">
         <a href="/quiz" class="btn">Lancer le Quiz</a>
+        <a href="/poll" class="btn btn-secondary">Sondage Sobriété</a>
         <a href="/stats" class="btn btn-secondary">Voir les Stats</a>
         <a href="/?format=terminal" class="btn btn-secondary">Aperçu Terminal</a>
       </div>
@@ -52,18 +52,23 @@ function renderWebHome(stats, baseUrl) {
       </div>
     </section>
 
+    <section class="card" style="margin-bottom: 1.5rem;">
+      <h2>Sondage Sobriété : ${escapeHtml(stats.poll.question)}</h2>
+      <p class="muted" data-live="pollSummary">OUI : ${stats.poll.yes} (${stats.poll.yesPct}%) • NON : ${stats.poll.no} (${stats.poll.noPct}%) — Total : ${stats.poll.total} votes</p>
+    </section>
+
     <section class="card">
-      <h2>Activité en direct (synchronisée avec curl)</h2>
+      <h2>Activité en direct (synchronisée via SSE avec curl)</h2>
       <div data-live="activityList">
         ${renderActivityItems(stats.recentActivity)}
       </div>
     </section>
   `;
 
-  return renderWebLayout({ title: 'Accueil', activePath: '/', content });
+  return renderWebLayout({ title: 'Accueil', activePath: '/', content, ...ctx });
 }
 
-function renderWebQuizList(questions) {
+function renderWebQuizList(questions, ctx = {}) {
   const cards = questions
     .map((q) => {
       const total = Object.values(q.votes).reduce((a, b) => a + b, 0);
@@ -92,10 +97,10 @@ function renderWebQuizList(questions) {
     <section class="quiz-list">${cards}</section>
   `;
 
-  return renderWebLayout({ title: 'Quiz', activePath: '/quiz', content });
+  return renderWebLayout({ title: 'Quiz', activePath: '/quiz', content, ...ctx });
 }
 
-function renderWebQuizQuestion(question, feedback = null, baseUrl = '') {
+function renderWebQuizQuestion(question, feedback = null, baseUrl = '', ctx = {}) {
   const total = Object.values(question.votes).reduce((a, b) => a + b, 0);
 
   let feedbackHtml = '';
@@ -151,10 +156,10 @@ function renderWebQuizQuestion(question, feedback = null, baseUrl = '') {
     </section>
   `;
 
-  return renderWebLayout({ title: `Quiz #${question.id}`, activePath: '/quiz', content });
+  return renderWebLayout({ title: `Quiz #${question.id}`, activePath: '/quiz', content, ...ctx });
 }
 
-function renderWebStats(stats) {
+function renderWebStats(stats, ctx = {}) {
   const rows = stats.questions
     .map(
       (q) => `
@@ -191,10 +196,10 @@ function renderWebStats(stats) {
     </section>
   `;
 
-  return renderWebLayout({ title: 'Statistiques', activePath: '/stats', content });
+  return renderWebLayout({ title: 'Statistiques', activePath: '/stats', content, ...ctx });
 }
 
-function renderWebClassement(leaderboard, flash = '') {
+function renderWebClassement(leaderboard, flash = '', ctx = {}) {
   const rows = leaderboard
     .map(
       (entry, idx) => `
@@ -237,33 +242,77 @@ function renderWebClassement(leaderboard, flash = '') {
     </section>
   `;
 
-  return renderWebLayout({ title: 'Classement', activePath: '/classement', content });
+  return renderWebLayout({ title: 'Classement', activePath: '/classement', content, ...ctx });
 }
 
-function renderWebInfo(baseUrl) {
+function renderWebPoll(poll, feedback = null, baseUrl = '', ctx = {}) {
+  let feedbackHtml = '';
+  if (feedback) {
+    feedbackHtml = feedback.ok
+      ? `<div class="alert alert-ok"><strong>✓ Merci ${escapeHtml(feedback.actor)} !</strong> Vote (${feedback.vote === 'yes' ? 'OUI' : 'NON'}) enregistré et diffusé en direct.</div>`
+      : `<div class="alert alert-bad"><strong>Erreur :</strong> ${escapeHtml(feedback.error)}</div>`;
+  }
+
+  const content = `
+    ${feedbackHtml}
+    <section class="hero">
+      <span class="hero-tag">Sondage Partagé Web &amp; CLI</span>
+      <h1>Sondage Sobriété Numérique</h1>
+      <p class="lead">${escapeHtml(poll.question)}</p>
+      <form method="POST" action="/poll" class="form-row">
+        <input type="text" name="pseudo" placeholder="Votre pseudo (optionnel)" maxlength="22" />
+        <button type="submit" name="vote" value="yes" class="btn">Voter OUI</button>
+        <button type="submit" name="vote" value="no" class="btn btn-secondary">Voter NON</button>
+      </form>
+      <div class="cmd-box" style="margin-top: 1.25rem;">curl -sL --max-time 10 -d "vote=yes" ${escapeHtml(baseUrl)}/poll</div>
+    </section>
+
+    <section class="grid">
+      <div class="card">
+        <div class="stat-value" data-live="pollYes">${poll.yes} (${poll.yesPct}%)</div>
+        <div class="stat-label">Votes OUI</div>
+        <div class="bar-track" style="margin-top: 0.75rem;"><div class="bar-fill" style="width: ${poll.yesPct}%"></div></div>
+      </div>
+      <div class="card">
+        <div class="stat-value" data-live="pollNo">${poll.no} (${poll.noPct}%)</div>
+        <div class="stat-label">Votes NON</div>
+        <div class="bar-track" style="margin-top: 0.75rem;"><div class="bar-fill" style="width: ${poll.noPct}%"></div></div>
+      </div>
+    </section>
+  `;
+
+  return renderWebLayout({ title: 'Sondage', activePath: '/poll', content, ...ctx });
+}
+
+function renderWebInfo(baseUrl, ctx = {}) {
   const content = `
     <section class="hero">
-      <h1>Architecture &amp; Commandes Jury</h1>
+      <h1>À propos, Sobriété &amp; Commandes Jury</h1>
       <p class="lead">
-        Le middleware inspecte <code>Accept</code> et <code>User-Agent</code> : tout client ne demandant pas
-        <code>text/html</code> (comme <code>curl</code>) reçoit automatiquement une vue <code>text/plain; charset=utf-8</code>
-        formatée sur 80 colonnes maximum avec couleurs ANSI.
+        Le middleware inspecte <code>Accept</code> et <code>User-Agent</code> : tout client CLI
+        (<code>curl</code>, <code>wget</code>, HTTPie) reçoit automatiquement une vue
+        <code>text/plain; charset=utf-8</code> ≤ 80 colonnes avec Truecolor 24-bit (fallback 256 couleurs).
+      </p>
+      <p class="lead">
+        <strong>Pourquoi un terminal pour la sobriété numérique ?</strong> Une page texte pèse ~5 Ko
+        contre plusieurs Mo côté web, ne demande ni JavaScript ni GPU, et reste accessible et scriptable.
       </p>
     </section>
 
     <section class="card">
       <h2>Commandes de test pour le jury</h2>
       <div class="cmd-box">curl -sL --max-time 10 ${escapeHtml(baseUrl)}/</div>
-      <div class="cmd-box">curl -sL --max-time 10 ${escapeHtml(baseUrl)}/quiz</div>
+      <div class="cmd-box">curl -sL --max-time 10 "${escapeHtml(baseUrl)}/?anim=1"</div>
       <div class="cmd-box">curl -sL --max-time 10 ${escapeHtml(baseUrl)}/quiz/2</div>
-      <div class="cmd-box">curl -sL --max-time 10 -d "reponse=b" ${escapeHtml(baseUrl)}/quiz/2</div>
+      <div class="cmd-box">curl -sL --max-time 10 -d "answer=b&amp;pseudo=Jury" ${escapeHtml(baseUrl)}/quiz/2</div>
+      <div class="cmd-box">curl -sL --max-time 10 -d "vote=yes" ${escapeHtml(baseUrl)}/poll</div>
       <div class="cmd-box">curl -sL --max-time 10 ${escapeHtml(baseUrl)}/stats</div>
       <div class="cmd-box">curl -sL --max-time 10 ${escapeHtml(baseUrl)}/classement</div>
-      <div class="cmd-box">curl -sL --max-time 10 ${escapeHtml(baseUrl)}/intro</div>
+      <div class="cmd-box">curl -sL --max-time 10 ${escapeHtml(baseUrl)}/help</div>
     </section>
   `;
 
-  return renderWebLayout({ title: 'Info', activePath: '/info', content });
+  return renderWebLayout({ title: 'À propos', activePath: '/about', content, ...ctx });
 }
 
 module.exports = {
@@ -272,5 +321,6 @@ module.exports = {
   renderWebQuizQuestion,
   renderWebStats,
   renderWebClassement,
+  renderWebPoll,
   renderWebInfo,
 };

@@ -1,8 +1,12 @@
 const fs = require('fs');
 const path = require('path');
+const EventEmitter = require('events');
+const { listThemeNames } = require('../ui/themes');
 
 const DATA_DIR = path.join(__dirname, '..', '..', 'data');
 const STATE_FILE = path.join(DATA_DIR, 'state.json');
+const events = new EventEmitter();
+events.setMaxListeners(50);
 
 const INITIAL_QUESTIONS = [
   {
@@ -95,11 +99,26 @@ const INITIAL_ACTIVITY = [
   { time: '00:58', actor: 'VT100-Legends', action: 'Quiz #1 -> (b) Correct +100 pts', source: 'terminal' },
 ];
 
+const INITIAL_POLL = {
+  question: 'Faut-il proposer un mode Terminal sobre sur les services publics et apps Web ?',
+  yes: 24,
+  no: 2,
+};
+
+const INITIAL_SETTINGS = {
+  theme: 'cyber',
+  motd: 'Sobriété numérique : 10 Ko en terminal vs plusieurs Mo en SPA.',
+  quizBonus: 100,
+};
+
 function cloneDefaultState() {
   return {
     questions: JSON.parse(JSON.stringify(INITIAL_QUESTIONS)),
     leaderboard: JSON.parse(JSON.stringify(INITIAL_LEADERBOARD)),
     activityLog: JSON.parse(JSON.stringify(INITIAL_ACTIVITY)),
+    poll: { ...INITIAL_POLL },
+    settings: { ...INITIAL_SETTINGS },
+    broadcast: null,
     metrics: {
       terminalRequests: 18,
       webRequests: 12,
@@ -110,13 +129,24 @@ function cloneDefaultState() {
 
 let state = loadState();
 
+function normalizeState(parsed) {
+  const base = cloneDefaultState();
+  return {
+    ...base,
+    ...parsed,
+    poll: { ...base.poll, ...(parsed.poll || {}) },
+    settings: { ...base.settings, ...(parsed.settings || {}) },
+    metrics: { ...base.metrics, ...(parsed.metrics || {}) },
+  };
+}
+
 function loadState() {
   try {
     if (fs.existsSync(STATE_FILE)) {
       const raw = fs.readFileSync(STATE_FILE, 'utf8');
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.questions) && Array.isArray(parsed.leaderboard)) {
-        return parsed;
+        return normalizeState(parsed);
       }
     }
   } catch {
@@ -143,6 +173,15 @@ function formatNowHHMM() {
   return `${hh}:${mm}`;
 }
 
+function emitUpdate(type, detail = {}) {
+  events.emit('update', {
+    type,
+    time: formatNowHHMM(),
+    detail,
+    snapshot: getPublicSnapshot(),
+  });
+}
+
 function recordVisit(isTerminal) {
   if (isTerminal) {
     state.metrics.terminalRequests += 1;
@@ -150,6 +189,7 @@ function recordVisit(isTerminal) {
     state.metrics.webRequests += 1;
   }
   persistState();
+  emitUpdate('visit', { source: isTerminal ? 'terminal' : 'web' });
 }
 
 function getQuestions() {
@@ -183,7 +223,8 @@ function submitQuizAnswer(questionId, rawChoice, rawActor, source = 'terminal') 
 
   const actor = sanitizeActor(rawActor, source);
   const isCorrect = choice === question.correct;
-  const points = isCorrect ? 100 : 20;
+  const bonus = Number(state.settings.quizBonus) || 100;
+  const points = isCorrect ? bonus : 20;
 
   question.votes[choice] = (question.votes[choice] || 0) + 1;
   state.metrics.totalQuizAnswers += 1;
@@ -210,6 +251,9 @@ function submitQuizAnswer(questionId, rawChoice, rawActor, source = 'terminal') 
 
   persistState();
 
+  const rank = state.leaderboard.indexOf(entry) + 1;
+  emitUpdate('quiz', { questionId: question.id, choice, isCorrect, actor, points, source });
+
   return {
     ok: true,
     question,
@@ -218,6 +262,136 @@ function submitQuizAnswer(questionId, rawChoice, rawActor, source = 'terminal') 
     points,
     actor,
     entry,
+    rank,
+  };
+}
+
+function submitPollVote(rawVote, rawActor, source = 'terminal') {
+  const v = String(rawVote || '').trim().toLowerCase();
+  let normalized = '';
+  if (['yes', 'oui', 'y', 'o', '1', 'pour'].includes(v)) normalized = 'yes';
+  else if (['no', 'non', 'n', '0', 'contre'].includes(v)) normalized = 'no';
+
+  if (!normalized) {
+    return { ok: false, error: 'Vote invalide. Utilisez vote=yes ou vote=no (oui/non).' };
+  }
+
+  const actor = sanitizeActor(rawActor, source);
+  state.poll[normalized] += 1;
+
+  state.activityLog.unshift({
+    time: formatNowHHMM(),
+    actor,
+    action: `Sondage -> (${normalized === 'yes' ? 'OUI' : 'NON'})`,
+    source,
+  });
+  state.activityLog = state.activityLog.slice(0, 8);
+
+  persistState();
+  emitUpdate('poll', { vote: normalized, actor, source });
+  return { ok: true, vote: normalized, actor, poll: getPoll() };
+}
+
+function getPoll() {
+  const yes = state.poll.yes || 0;
+  const no = state.poll.no || 0;
+  const total = yes + no;
+  return {
+    question: state.poll.question,
+    yes,
+    no,
+    total,
+    yesPct: total > 0 ? Math.round((yes / total) * 100) : 0,
+    noPct: total > 0 ? Math.round((no / total) * 100) : 0,
+  };
+}
+
+function getThemeName() {
+  return state.settings.theme || 'cyber';
+}
+
+function setTheme(name) {
+  const key = String(name || '').toLowerCase().trim();
+  const allowed = listThemeNames();
+  if (!allowed.includes(key)) {
+    return { ok: false, error: `Thème inconnu "${name}". Disponibles : ${allowed.join(', ')}` };
+  }
+  state.settings.theme = key;
+  persistState();
+  emitUpdate('theme', { theme: key });
+  return { ok: true, theme: key };
+}
+
+function getActiveBroadcast() {
+  if (!state.broadcast || !state.broadcast.message) return null;
+  if (Date.now() > state.broadcast.expiresAt) {
+    state.broadcast = null;
+    persistState();
+    return null;
+  }
+  return state.broadcast;
+}
+
+function setBroadcast(message, ttlSeconds = 30) {
+  const clean = String(message || '').replace(/[\r\n\t\x1b]/g, ' ').trim().slice(0, 140);
+  if (!clean) {
+    return { ok: false, error: 'Message de diffusion vide.' };
+  }
+  const expiresAt = Date.now() + ttlSeconds * 1000;
+  state.broadcast = {
+    message: clean,
+    createdAt: Date.now(),
+    expiresAt,
+  };
+  state.activityLog.unshift({
+    time: formatNowHHMM(),
+    actor: 'Control-CLI',
+    action: `Annonce : ${clean.slice(0, 32)}`,
+    source: 'terminal',
+  });
+  state.activityLog = state.activityLog.slice(0, 8);
+  persistState();
+  emitUpdate('broadcast', { message: clean, expiresAt });
+  return { ok: true, broadcast: state.broadcast };
+}
+
+function getSettings() {
+  return { ...state.settings };
+}
+
+function setSetting(key, value) {
+  const cleanKey = String(key || '').trim();
+  if (!cleanKey) return { ok: false, error: 'Clé requise.' };
+
+  if (cleanKey === 'theme') {
+    return setTheme(value);
+  }
+  if (cleanKey === 'motd') {
+    state.settings.motd = String(value || '').replace(/[\r\n\t\x1b]/g, ' ').trim().slice(0, 120);
+  } else if (cleanKey === 'quizBonus') {
+    const num = Number(value);
+    if (!Number.isFinite(num) || num < 10 || num > 1000) {
+      return { ok: false, error: 'quizBonus doit être un nombre entre 10 et 1000.' };
+    }
+    state.settings.quizBonus = Math.round(num);
+  } else {
+    return { ok: false, error: `Clé inconnue "${cleanKey}". Clés valides : theme, motd, quizBonus` };
+  }
+
+  persistState();
+  emitUpdate('setting', { key: cleanKey, value: state.settings[cleanKey] });
+  return { ok: true, key: cleanKey, value: state.settings[cleanKey], settings: getSettings() };
+}
+
+function getPublicSnapshot() {
+  return {
+    stats: getStatsSummary(),
+    leaderboard: getLeaderboard(),
+    questions: getQuestions(),
+    poll: getPoll(),
+    theme: getThemeName(),
+    motd: state.settings.motd,
+    broadcast: getActiveBroadcast(),
   };
 }
 
@@ -244,6 +418,7 @@ function applaudTeam(rawTeam, source = 'terminal') {
   state.activityLog = state.activityLog.slice(0, 8);
 
   persistState();
+  emitUpdate('classement', { team, score: entry.score, isNew, source });
   return { ok: true, entry, isNew };
 }
 
@@ -261,6 +436,9 @@ function getStatsSummary() {
     accuracy,
     questionCount: state.questions.length,
     teamCount: state.leaderboard.length,
+    poll: getPoll(),
+    theme: getThemeName(),
+    motd: state.settings.motd,
     metrics: { ...state.metrics },
     questions: state.questions.map((q) => {
       const qTotal = Object.values(q.votes).reduce((a, b) => a + b, 0);
@@ -286,16 +464,27 @@ function getLeaderboard() {
 function resetState() {
   state = cloneDefaultState();
   persistState();
+  emitUpdate('reset', {});
   return state;
 }
 
 module.exports = {
+  events,
   recordVisit,
   getQuestions,
   getQuestionById,
   submitQuizAnswer,
+  submitPollVote,
+  getPoll,
   applaudTeam,
   getStatsSummary,
   getLeaderboard,
+  getThemeName,
+  setTheme,
+  getActiveBroadcast,
+  setBroadcast,
+  getSettings,
+  setSetting,
+  getPublicSnapshot,
   resetState,
 };

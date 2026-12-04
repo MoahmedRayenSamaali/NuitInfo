@@ -1,3 +1,6 @@
+const { detectTruecolor, broadcastBanner } = require('../ui');
+const state = require('../store/state');
+
 /**
  * Content negotiation middleware that distinguishes terminal/CLI clients
  * (such as curl, wget, HTTPie, scripts) from standard web browsers.
@@ -55,15 +58,28 @@ function isTerminalClient(req) {
 
 function clientDetector(req, res, next) {
   req.isTerminal = isTerminalClient(req);
+  req.useTruecolor = detectTruecolor(req);
   res.setHeader('Vary', 'Accept, User-Agent');
 
   /**
-   * Helper to send a terminal response with the mandatory Content-Type.
+   * Helper to send a terminal response with the mandatory Content-Type
+   * and an active broadcast banner at the top when present.
    */
   res.sendTerminal = (body, statusCode = 200) => {
     res.status(statusCode);
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-    res.send(body);
+    const activeBroadcast = state.getActiveBroadcast();
+    let payload = body;
+    if (activeBroadcast) {
+      const banner = broadcastBanner(activeBroadcast, {
+        themeName: state.getThemeName(),
+        useTruecolor: req.useTruecolor,
+      });
+      if (banner) {
+        payload = `${banner}\n\n${body}`;
+      }
+    }
+    res.send(payload);
   };
 
   next();
